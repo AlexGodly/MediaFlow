@@ -287,5 +287,11 @@
   "components/431-v579-quick-select-history-units.js",
   "components/432-v580-advanced-parts.js",
   "components/433-v580-goal-xp.js",
-  "components/434-v581-part-order.js"
+  "components/434-v581-part-order.js",
+  "components/435-v582-collection-turns.js",
+  "components/436-v582-title-runtime.js",
+  "components/437-v582-remember-collapsed.js",
+  "components/438-v582-systems.js",
+  "components/439-v582-progress-bars.js",
+  "components/440-v582-title-log.js"
 ]
