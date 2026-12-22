@@ -293,5 +293,6 @@
   "components/437-v582-remember-collapsed.js",
   "components/438-v582-systems.js",
   "components/439-v582-progress-bars.js",
-  "components/440-v582-title-log.js"
+  "components/440-v582-title-log.js",
+  "components/441-v583-system-goal.js"
 ]
