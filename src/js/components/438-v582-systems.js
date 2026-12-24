@@ -139,7 +139,8 @@ function mf582CatchupPick(scored){
   if(unit.group)reasons.push({t:'Counts as one with '+unit.group.name,w:0});
   return {...row,reasons:[...reasons,...(row.reasons||[])].slice(0,3)};
 }
-function mf582Hours(min){const h=Math.floor(min/60),m=Math.round(min%60);return h?h+' h'+(m?' '+m+' min':''):m+' min';}
+// v584: from 10 hours, whole hours with thousands separators ("2,779 h").
+function mf582Hours(min){const t=Math.round(Number(min)||0),h=Math.floor(t/60),m=t%60;if(h>=10)return Math.round(min/60).toLocaleString('en-US')+' h';return h?h+' h'+(m?' '+m+' min':''):m+' min';}
 // Current system with merged groups: a group is scored once on its pooled
 // minutes (same rules as a category), then one member is picked by its score.
 function mf582GroupScore(u,units){

@@ -1,9 +1,9 @@
 {
-  "appVersion": 583,
+  "appVersion": 584,
   "stableFeatureBase": 201,
   "cloudSyncVersion": 201,
   "fullBackupSchema": 29,
   "settingsPresetSchema": 1,
-  "version": 583,
-  "build": 583
+  "version": 584,
+  "build": 584
 }

@@ -100,7 +100,8 @@ function mf583BarHtml(goal){
   const base=goal.target>0?Math.min(100,goal.have/goal.target*100):100;
   const text=goal.minutes<1?escapeHtml(goal.name)+' is even ✓':left<1?escapeHtml(goal.name)+': caught up with this log ✓':
     escapeHtml(goal.verb+' '+goal.name)+' · <b>'+mf583Short(left)+' left</b>'+(draft>=1?' <small>(−'+mf583Short(draft)+' in this log)</small>':'');
-  return '<span class="mf583-sys-text">'+text+'</span><span class="mf583-sys-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(pct)+'">'+
+  const tier=goal.units>0&&left>=1?'<span class="mf584-sys-tier">'+(goal.kind==='catchup'?'CATCH UP ':'EVEN OUT ')+goal.units.toLocaleString('en-US')+' '+escapeHtml(unitLabel(getCategory(S.currentTask?.categoryId)?.unit||'',goal.units))+'</span>':'';
+  return '<span class="mf583-sys-text">'+text+'</span>'+tier+'<span class="mf583-sys-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(pct)+'">'+
     '<em style="width:'+pct.toFixed(2)+'%"></em><i style="width:'+base.toFixed(2)+'%"></i></span>';
 }
 const mf583UpdateBase=mf397Update;
@@ -112,7 +113,7 @@ mf397Update=function(){
     let bar=node.querySelector('.mf583-sys');
     if(!goal){bar?.remove();return result;}
     const range=document.getElementById('mf397-range');
-    if(range&&goal.units>0)range.textContent='GOAL '+data.low+(data.high===data.low?'':'–'+data.high)+' · '+(goal.kind==='catchup'?'CATCH UP ':'EVEN OUT ')+goal.units;
+    // v584: the system's amount has its own line under the system bar (it was cut off here).
     if(mf565TaskFinish()==='system'&&goal.units>0){
       const count=document.getElementById('mf397-count');if(count)count.textContent=data.amount.toLocaleString()+' / '+goal.units.toLocaleString();
       const fill=document.getElementById('mf397-fill');if(fill)fill.style.width=Math.min(100,data.pct).toFixed(3)+'%';
