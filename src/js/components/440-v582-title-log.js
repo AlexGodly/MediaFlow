@@ -68,24 +68,24 @@ function mf582TLHtml(item){
   if(!repeat&&!parts.length&&Number(item.total)>0)bars+=mf582ProgressBarHtml((seasons.length?'Total · ':'')+cap,plan.start,plan.end,item.total);
   return '<section class="mf582-title-log" data-mf582-title="'+escapeHtml(String(item.id))+'">'+
     '<div class="mf582-tl-head"><b>'+(repeat?'Log a rewatch / reread':'Log')+'</b><div class="mf582-tl-tabs" role="tablist">'+
-      '<button type="button" class="btn btn-sm '+(adv?'':'active')+'" onclick="App.mf582TLSet('+id+',\'advanced\',false)">Quick</button>'+
-      '<button type="button" class="btn btn-sm '+(adv?'active':'')+'" onclick="App.mf582TLSet('+id+',\'advanced\',true)">Advanced</button></div></div>'+
+      '<button type="button" data-v225-iconified="1" aria-pressed="'+(!adv)+'" class="btn btn-sm '+(adv?'':'active')+'" onclick="App.mf582TLSet('+id+',\'advanced\',false)">Quick</button>'+
+      '<button type="button" data-v225-iconified="1" aria-pressed="'+adv+'" class="btn btn-sm '+(adv?'active':'')+'" onclick="App.mf582TLSet('+id+',\'advanced\',true)">Advanced</button></div></div>'+
     (parts.length?'<label class="field"><span class="field-label">Part</span><select onchange="App.mf582TLSet('+id+',\'partId\',this.value)">'+
       parts.map(p=>'<option value="'+escapeHtml(String(p.id))+'" '+(String(p.id)===MF582_TL.partId?'selected':'')+'>'+escapeHtml(mf577PartName(p))+'</option>').join('')+'</select></label>':'')+
     (seasons.length&&!repeat&&!reachedMode?'<label class="field"><span class="field-label">Season</span><select onchange="App.mf582TLSet('+id+',\'seasonId\',this.value)">'+
       seasons.map(s=>'<option value="'+escapeHtml(String(s.id))+'" '+(String(s.id)===MF582_TL.seasonId?'selected':'')+'>'+escapeHtml(String(s.name||'Season'))+' · '+(Number(s.progress)||0)+(Number(s.total)>0?'/'+Number(s.total):'')+'</option>').join('')+'</select></label>':'')+
     (adv&&!parts.length?'<label class="mf582-tl-check"><input type="checkbox" '+(MF582_TL.reached?'checked':'')+' onchange="App.mf582TLSet('+id+',\'reached\',this.checked)"> Type the '+escapeHtml(noun)+' reached instead</label>':'')+
     (reachedMode?'<label class="field"><span class="field-label">'+escapeHtml(cap)+' reached (now '+plan.start+')</span><input type="number" min="'+plan.start+'" step="1" value="'+escapeHtml(String(MF582_TL.reachedValue))+'" onchange="App.mf582TLSet('+id+',\'reachedValue\',this.value)"></label>':
-      '<div class="mf582-tl-amount"><button type="button" class="btn btn-sm" aria-label="Less" onclick="App.mf582TLStep('+id+',-1)" '+(MF582_TL.amount<=1?'disabled':'')+'>−</button>'+
-      '<input type="number" min="0" step="1" value="'+MF582_TL.amount+'" aria-label="Amount" onchange="App.mf582TLSet('+id+',\'amount\',this.value)"><span>'+escapeHtml(unitLabel(unitKey,MF582_TL.amount))+'</span>'+
-      '<button type="button" class="btn btn-sm" aria-label="More" onclick="App.mf582TLStep('+id+',1)">+</button></div>')+
+      '<div class="mf582-tl-amount"><button type="button" data-v225-iconified="1" class="btn btn-sm" aria-label="Less" onclick="App.mf582TLStep('+id+',-1)" '+(MF582_TL.amount<=1?'disabled':'')+'>−</button>'+
+      '<label class="mf585-tl-number"><input type="number" min="0" step="1" value="'+MF582_TL.amount+'" aria-label="Amount" onchange="App.mf582TLSet('+id+',\'amount\',this.value)"><span>'+escapeHtml(unitLabel(unitKey,MF582_TL.amount))+'</span></label>'+
+      '<button type="button" data-v225-iconified="1" class="btn btn-sm" aria-label="More" onclick="App.mf582TLStep('+id+',1)">+</button></div>')+
     bars+
     (adv?'<div class="mf582-tl-adv"><label class="field"><span class="field-label">Minutes (auto '+fmtMinutes(mf582TLAutoMinutes(item))+')</span><input type="number" min="0" step="1" value="'+escapeHtml(String(MF582_TL.minutes))+'" onchange="App.mf582TLSet('+id+',\'minutes\',this.value)"></label>'+
       '<label class="field"><span class="field-label">Date</span><input type="date" max="'+todayISO()+'" value="'+escapeHtml(MF582_TL.date||todayISO())+'" onchange="App.mf582TLSet('+id+',\'date\',this.value)"></label>'+
       '<label class="field mf582-tl-note"><span class="field-label">Note</span><input type="text" maxlength="2000" value="'+escapeHtml(MF582_TL.note)+'" onchange="App.mf582TLSet('+id+',\'note\',this.value)"></label></div>':'')+
     '<small class="mf582-tl-sum">'+fmtMinutes(plan.row.minutes)+' · +'+plan.qty+' '+escapeHtml(unitLabel(unitKey,plan.qty))+'</small>'+
-    '<div class="mf582-tl-actions"><button type="button" class="btn" onclick="App.mf582TLAdd('+id+')">Add to Logging</button>'+
-      '<button type="button" class="btn btn-primary" onclick="App.mf582TLLog('+id+')">Log now</button></div>'+
+    '<div class="mf582-tl-actions"><button type="button" data-v225-iconified="1" class="btn" onclick="App.mf582TLAdd('+id+')">Add to Logging</button>'+
+      '<button type="button" data-v225-iconified="1" class="btn btn-primary" onclick="App.mf582TLLog('+id+')">Log now</button></div>'+
   '</section>';
 }
 function mf582TLAutoMinutes(item){const keep=MF582_TL.minutes;MF582_TL.minutes='';try{return mf582TLRow(item).row.minutes;}finally{MF582_TL.minutes=keep;}}
@@ -165,9 +165,12 @@ function mf582TLMount(){
   const btn=root.querySelector('[onclick*="v181EditFullTitle"]');
   const m=(btn?.getAttribute('onclick')||'').match(/v181EditFullTitle\((['"])(.*?)\1/);
   const item=m?mf582TLItem(m[2]):null;if(!item)return;
-  const anchor=root.querySelector('.v181-title-hero');if(!anchor)return;
+  // v585: at the top of the scrolling details. Next to the header it landed in
+  // the details' grid row and was drawn on top of the Library fields.
+  const body=root.querySelector('.v181-title-details-body');
+  const anchor=body||root.querySelector('.v181-title-hero');if(!anchor)return;
   if(MF582_TL.id!==String(item.id))mf582TLReset(item);
-  anchor.insertAdjacentHTML('afterend',mf582TLHtml(item));
+  anchor.insertAdjacentHTML(body?'afterbegin':'afterend',mf582TLHtml(item));
 }
 (function(){
   let pending=false;
@@ -179,6 +182,11 @@ function mf582TLMount(){
   };
   start();
 })();
+// v585: no global icon on the stepper's − and + (it read "⊙ −").
+if(typeof v225ButtonIconName==='function'){
+  const mf585IconBase=v225ButtonIconName;
+  v225ButtonIconName=function(el){if(el?.closest?.('.mf582-tl-amount'))return null;return mf585IconBase.apply(this,arguments);};
+}
 Object.assign(App,{mf582TLSet,mf582TLStep,mf582TLLog,mf582TLAdd});
 window.MediaFlowV582TitleLog=Object.freeze({html:id=>{const i=mf582TLItem(id);return i?mf582TLHtml(i):'';},row:id=>{const i=mf582TLItem(id);return i?mf582TLRow(i):null;},
   state:MF582_TL,mount:mf582TLMount});
