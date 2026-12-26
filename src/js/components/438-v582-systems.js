@@ -30,6 +30,29 @@ function mf582Blend(){const n=Number(S.settings?.mf582Blend);return Number.isFin
 function mf582GoalMinutes(){const n=Number(S.settings?.mf582BalancedMinutes);return Number.isFinite(n)&&n>0?Math.max(5,Math.min(600,Math.round(n))):45;}
 function mf582CatchupMax(){const n=Number(S.settings?.mf582CatchupMaxMinutes);return Number.isFinite(n)&&n>0?Math.max(15,Math.min(600,Math.round(n))):120;}
 function mf582WindowDays(){if(mf582System()==='catchup')return 0;const w=String(S.settings?.mf582BalanceWindow||'30');return w==='all'?0:w==='7'?7:30;}
+// v587: every system can count from a date you pick (S.settings.mf587Since,
+// one date per system: current, balanced — shared by the linked systems — and
+// catchup). Balanced keeps Last 7 / 30 days and All time; "since" uses the date.
+function mf587Group(){const v=mf582System();return v==='current'?'current':v==='catchup'?'catchup':'balanced';}
+function mf587Since(group){const d=String(((S.settings||{}).mf587Since||{})[group||mf587Group()]||'');return /^\d{4}-\d{2}-\d{2}$/.test(d)?d:'';}
+function mf587DateMs(d){const p=String(d).split('-').map(Number);return new Date(p[0],p[1]-1,p[2]).getTime();}
+function mf587Cutoff(){
+  const g=mf587Group(),d=mf587Since(g);
+  if(g==='balanced'){
+    const w=String(S.settings?.mf582BalanceWindow||'30');
+    if(w==='since')return d?mf587DateMs(d):0;
+    if(w==='all')return 0;
+    return Date.now()-(w==='7'?7:30)*86400000;
+  }
+  return d?mf587DateMs(d):0;
+}
+function mf587DateLabel(d){const p=String(d).split('-').map(Number);return p[2]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][p[1]-1]+' '+p[0];}
+function mf587WindowText(){
+  const g=mf587Group(),d=mf587Since(g);
+  if(g==='balanced'){const w=String(S.settings?.mf582BalanceWindow||'30');if(w==='7'||w==='30')return 'in the last '+w+' days';}
+  if((g!=='balanced'||String(S.settings?.mf582BalanceWindow)==='since')&&d)return 'since '+mf587DateLabel(d);
+  return 'in total';
+}
 function mf582Groups(){
   const valid=new Set((S.categories||[]).map(c=>String(c.id))),used=new Set(),out=[];
   for(const g of Array.isArray(S.settings?.mf582CategoryGroups)?S.settings.mf582CategoryGroups:[]){
@@ -45,7 +68,7 @@ function mf582Groups(){
 function mf582Active(){return mf582System()!=='current'||mf582Groups().length>0;}
 // Minutes and last time per category inside the balance window (one pass).
 function mf582Ledger(){
-  const days=mf582WindowDays(),cut=days?Date.now()-days*86400000:0,minutes=new Map(),last=new Map();
+  const cut=mf587Cutoff(),minutes=new Map(),last=new Map();
   for(const s of schedulerConsumptionSessions()){
     const id=String(s.categoryId||''),t=Number(s.timestamp)||0;
     if(t>=cut)minutes.set(id,(minutes.get(id)||0)+Math.max(0,Number(s.minutes)||0));
@@ -92,8 +115,8 @@ function mf582BalancedPick(scored){
   }
   const unit=mf582Behind(pool,ledger,u=>u.members);
   const row=mf582Behind(unit.rows,ledger,r=>[String(r.cat.id)]);
-  const mins=Math.round(ledger.sum(unit.members)),days=mf582WindowDays();
-  const reasons=[{t:'Strictly balanced: furthest behind ('+mins+' min '+(days?'in the last '+days+' days':'in total')+')',w:0}];
+  const mins=Math.round(ledger.sum(unit.members));
+  const reasons=[{t:'Strictly balanced: furthest behind ('+mins+' min '+mf587WindowText()+')',w:0}];
   if(className)reasons.push({t:'Class '+className+' is furthest behind',w:0});
   if(unit.group)reasons.push({t:'Counts as one with '+unit.group.name,w:0});
   return {...row,reasons:[...reasons,...(row.reasons||[])].slice(0,3)};
@@ -171,6 +194,14 @@ function mf582GroupScore(u,units){
   const base=Math.max(1.5,raw),rnd=Math.max(0,Math.min(1,Number(st.randomness)||0));
   return Math.max(.5,base*(1+(Math.random()*2-1)*rnd));
 }
+// v587: the current system counts History from its date too.
+const mf587SessionsBase=schedulerConsumptionSessions;
+schedulerConsumptionSessions=function(){
+  const all=mf587SessionsBase.apply(this,arguments);
+  if(mf582System()!=='current')return all;
+  const d=mf587Since('current');if(!d)return all;
+  const cut=mf587DateMs(d);return all.filter(x=>(Number(x.timestamp)||0)>=cut);
+};
 const mf582WeightedPickBase=weightedPick;
 function mf582CurrentPick(scored){
   const groups=mf582Groups();
@@ -243,7 +274,7 @@ function mf582WriteSettings(patch){
 function mf582PanelHtml(){
   const sys=mf582System(),blend=mf582Blend(),goal=mf582GoalMinutes(),win=String(S.settings?.mf582BalanceWindow||'30');
   const names={current:'Current MediaFlow',balanced:'Strictly balanced',linkedA:'Linked: current picks, balanced amounts',linkedB:'Linked: balanced picks, current amounts',linkedC:'Linked: blend',catchup:'Catch everything up'};
-  const help={current:'Weights, neglect, repetition and balance choose what is next and how much.',balanced:'Equal time for everything, whatever the quantity. Whatever is furthest behind in minutes goes next, for the duration goal.',linkedA:'The current system picks the category; the amount is the duration goal.',linkedB:'The furthest behind goes next; the amount follows the current system.',linkedC:'Blend the two: the slider sets how much of each.',catchup:'Everything catches up to what you have consumed the most (all time). Anything behind can come next, with the right amount to close the gap; what you keep watching raises the bar.'};
+  const help={current:'Weights, neglect, repetition and balance choose what is next and how much.',balanced:'Equal time for everything, whatever the quantity. Whatever is furthest behind in minutes goes next, for the duration goal.',linkedA:'The current system picks the category; the amount is the duration goal.',linkedB:'The furthest behind goes next; the amount follows the current system.',linkedC:'Blend the two: the slider sets how much of each.',catchup:'Everything catches up to what you have consumed the most (all time, or from the date you pick). Anything behind can come next, with the right amount to close the gap; what you keep watching raises the bar.'};
   const cats=S.categories||[],groups=Array.isArray(S.settings?.mf582CategoryGroups)?S.settings.mf582CategoryGroups:[];
   const catName=id=>{const c=cats.find(x=>String(x.id)===String(id));return c?escapeHtml(c.name):'Removed category';};
   const inGroup=new Set(mf582Groups().flatMap(g=>g.categoryIds));
@@ -255,7 +286,11 @@ function mf582PanelHtml(){
     '<label class="field"><span class="field-label">When everything is even (minutes)</span><input id="mf582-goal" type="number" min="5" max="600" step="5" value="'+goal+'" onchange="App.mf582SetGoal(this.value)"></label></div>'+mf582CatchupTable():'')+
    (sys!=='current'&&sys!=='catchup'?'<div class="mf582-row mf582-grid mf582-settings-control"><label class="field"><span class="field-label">Duration goal (minutes)</span><input id="mf582-goal" type="number" min="5" max="600" step="5" value="'+goal+'" onchange="App.mf582SetGoal(this.value)"></label>'+
     '<label class="field"><span class="field-label">Balance over</span><select id="mf582-window" onchange="App.mf582SetWindow(this.value)">'+
-    [['7','Last 7 days'],['30','Last 30 days'],['all','All time']].map(x=>'<option value="'+x[0]+'" '+(x[0]===win?'selected':'')+'>'+x[1]+'</option>').join('')+'</select></label></div>':'')+
+    [['7','Last 7 days'],['30','Last 30 days'],['all','All time'],['since','From a date']].map(x=>'<option value="'+x[0]+'" '+(x[0]===win?'selected':'')+'>'+x[1]+'</option>').join('')+'</select></label>'+
+    (win==='since'?mf587DateField('balanced'):'')+'</div>':'')+
+   (sys==='current'||sys==='catchup'?'<div class="mf582-row mf582-grid mf582-settings-control"><label class="field"><span class="field-label">Count from</span><select id="mf587-from" onchange="App.mf587SetFrom(\''+mf587Group()+'\',this.value)">'+
+    '<option value="all" '+(mf587Since()?'':'selected')+'>All time</option><option value="since" '+(mf587Since()?'selected':'')+'>From a date</option></select></label>'+
+    (mf587Since()||MF587_UI.open===mf587Group()?mf587DateField(mf587Group()):'')+'</div>':'')+
    '<div class="mf582-heading"><strong>Categories that count as one</strong><small>Two or more categories share one turn and are balanced together. Works with every system and with Category Classes.</small></div>'+
    (groups.length?'<div class="mf582-groups">'+groups.map(g=>'<div class="mf582-group" data-mf582-group="'+escapeHtml(String(g.id))+'"><b>'+escapeHtml(String(g.name||'Group'))+'</b><span>'+(Array.isArray(g.categoryIds)?g.categoryIds.map(catName).join(' + '):'')+'</span>'+
      '<button type="button" class="btn btn-sm btn-ghost" onclick="App.mf582DeleteGroup('+escapeHtml(JSON.stringify(String(g.id)))+')">Remove</button></div>').join('')+'</div>':'<p class="mf582-empty">None yet.</p>')+
@@ -293,7 +328,23 @@ function mf582SetSystem(v){if(!MF582_SYSTEMS.includes(v))return;mf582WriteSettin
 function mf582SetBlend(v){mf582WriteSettings({mf582Blend:Math.max(0,Math.min(100,Math.round(Number(v)||0)))});}
 function mf582SetGoal(v){const n=Math.max(5,Math.min(600,Math.round(Number(v)||45)));mf582WriteSettings({mf582BalancedMinutes:n});}
 function mf582SetCatchupMax(v){mf582WriteSettings({mf582CatchupMaxMinutes:Math.max(15,Math.min(600,Math.round(Number(v)||120)))});}
-function mf582SetWindow(v){if(!['7','30','all'].includes(String(v)))return;mf582WriteSettings({mf582BalanceWindow:String(v)});}
+function mf582SetWindow(v){if(!['7','30','all','since'].includes(String(v)))return;mf582WriteSettings({mf582BalanceWindow:String(v)});}
+const MF587_UI={open:''};
+function mf587DateField(group){
+  const d=mf587Since(group);
+  return '<label class="field"><span class="field-label">Start date</span><input id="mf587-date-'+group+'" type="date" max="'+todayISO()+'" value="'+escapeHtml(d)+'" onchange="App.mf587SetSince(\''+group+'\',this.value)"></label>';
+}
+function mf587SetSince(group,date){
+  if(!['current','balanced','catchup'].includes(group))return;
+  const d=/^\d{4}-\d{2}-\d{2}$/.test(String(date||''))?String(date):'';
+  const map=Object.assign({},(S.settings||{}).mf587Since||{});
+  if(d)map[group]=d;else delete map[group];
+  mf582WriteSettings({mf587Since:map});
+}
+function mf587SetFrom(group,v){
+  if(v==='since'){MF587_UI.open=group;mf582RefreshPanel();return;}
+  MF587_UI.open='';mf587SetSince(group,'');
+}
 function mf582MountSettings(){
   if(String(S.view)!=='settings'||!window.MediaFlowSettingsCenter?.mountSection)return;
   if(document.querySelector('.mf582-panel'))return;
@@ -303,7 +354,7 @@ function mf582MountSettings(){
   window.MediaFlowSettingsCenter.mountSection({id:'mf582-systems',title:'MediaFlow System & Categories That Count as One',category:'dashboard',subgroup:'Recommendations',
     keywords:['system','balanced','linked','count as one','groups'],nodes:[node]});
 }
-Object.assign(App,{mf582SetCatchupMax,mf582SetSystem,mf582SetBlend,mf582SetGoal,mf582SetWindow,mf582AddGroup,mf582DeleteGroup});
+Object.assign(App,{mf587SetSince,mf587SetFrom,mf582SetCatchupMax,mf582SetSystem,mf582SetBlend,mf582SetGoal,mf582SetWindow,mf582AddGroup,mf582DeleteGroup});
 MediaFlowRuntime.registerPageEnhancer('settings',mf582MountSettings);
 window.MediaFlowV582Systems=Object.freeze({system:mf582System,groups:mf582Groups,units:s=>mf582Units(s),balancedPick:s=>mf582BalancedPick(s),
-  balancedAmount:(c,i)=>mf582BalancedAmount(c,i),catchupPick:s=>mf582CatchupPick(s),catchupGap:id=>mf582CatchupGap(id),panel:mf582PanelHtml});
+  balancedAmount:(c,i)=>mf582BalancedAmount(c,i),catchupPick:s=>mf582CatchupPick(s),catchupGap:id=>mf582CatchupGap(id),cutoff:()=>mf587Cutoff(),windowText:()=>mf587WindowText(),panel:mf582PanelHtml});

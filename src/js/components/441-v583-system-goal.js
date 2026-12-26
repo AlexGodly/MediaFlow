@@ -21,7 +21,7 @@ function mf583Scope(){
 const MF583_CACHE={key:'',value:null};
 function mf583GoalFor(task){
   if(!task)return null;
-  const key=[(S.sessions||[]).length,S.sessions?.[S.sessions.length-1]?.id||'',mf582System(),mf582GoalMinutes(),String(S.settings?.mf582BalanceWindow||''),
+  const key=[(S.sessions||[]).length,S.sessions?.[S.sessions.length-1]?.id||'',mf582System(),mf582GoalMinutes(),String(S.settings?.mf582BalanceWindow||''),JSON.stringify(S.settings?.mf587Since||{}),
     JSON.stringify(S.settings?.mf582CategoryGroups||[]),task.categoryId,task.libraryId||'',
     // v586: category and title settings change the goal too.
     JSON.stringify(S.categories||[]),JSON.stringify((()=>{const i=(S.library||[]).find(x=>String(x?.id)===String(task.libraryId||''));return i?[i.mf565SecondsPerUnit,i.mf565Unit,i.categoryId]:0;})())].join('|');
