@@ -26,14 +26,21 @@ const {openApp,generate}=require('./harness/app.cjs');
       S.settings.mf582System='catchup';
       const t=get('generateTask')([]);
       const bar=G.bar(film);
-      return {film,show,lead,even,none,reasons:t.reasons,goal:t.mf583Goal,bar};});
+      // v586: the open log counts for every category — the leader raises the bar.
+      S.library.push({id:'lf',title:'LF',categoryId:'d',status:'active',progress:0,total:5},{id:'la',title:'LA',categoryId:'a',status:'active',progress:0,total:50});
+      S.logging=true;S.logDraft={v369Interface:'quick',entries:[{libraryId:'lf',qty:1,minutes:110},{libraryId:'la',qty:5,minutes:120}]};
+      const live=G.live(film);
+      S.logging=false;S.logDraft=null;
+      return {live,film,show,lead,even,none,reasons:t.reasons,goal:t.mf583Goal,bar};});
     assert.equal(r.film.kind,'catchup');assert.equal(r.film.minutes,2040);assert.equal(r.film.units,19,'2040 min of 110-min films');
     assert.equal(r.show.units,19,'840 min of 45-min episodes');
     assert.equal(r.lead.minutes,0,'the leader has nothing to catch up');
     assert.equal(r.even.kind,'even');assert.equal(Math.round(r.even.minutes),1080,'to reach the average (1680)');
     assert.equal(r.none,null,'the current system has no extra tier');
     assert.ok(r.goal&&r.goal.units>0);assert.ok(r.reasons.some(x=>/^To catch up: /.test(x)));
-    assert.match(r.bar,/Catching up Films · <b>34 h left<\/b>/);
+    assert.deepEqual([r.live.have,r.live.target,r.live.own],[710,2760,110],'live: Films +110, the leader +120');
+    assert.match(r.bar,/CATCH UP 19 movies/);
+    assert.match(r.bar,/Catching up Films · <b>34 h left<\/b> · 22%/);
     console.log('PASS v583 the MediaFlow system goal');
   }finally{await app.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

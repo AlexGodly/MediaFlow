@@ -22,7 +22,9 @@ const MF583_CACHE={key:'',value:null};
 function mf583GoalFor(task){
   if(!task)return null;
   const key=[(S.sessions||[]).length,S.sessions?.[S.sessions.length-1]?.id||'',mf582System(),mf582GoalMinutes(),String(S.settings?.mf582BalanceWindow||''),
-    JSON.stringify(S.settings?.mf582CategoryGroups||[]),task.categoryId,task.libraryId||'',(S.categories||[]).length].join('|');
+    JSON.stringify(S.settings?.mf582CategoryGroups||[]),task.categoryId,task.libraryId||'',
+    // v586: category and title settings change the goal too.
+    JSON.stringify(S.categories||[]),JSON.stringify((()=>{const i=(S.library||[]).find(x=>String(x?.id)===String(task.libraryId||''));return i?[i.mf565SecondsPerUnit,i.mf565Unit,i.categoryId]:0;})())].join('|');
   if(MF583_CACHE.key===key)return MF583_CACHE.value;
   const value=mf583GoalCompute(task);
   MF583_CACHE.key=key;MF583_CACHE.value=value;
@@ -44,27 +46,37 @@ function mf583GoalCompute(task){
   const item=task.libraryId?(S.library||[]).find(x=>String(x?.id)===String(task.libraryId)):null;
   const amount=minutes>=1?mf582BalancedAmount(cat,item,minutes):0;
   return {kind:catchup?'catchup':'even',label:catchup?'To catch up':'To even out',verb:catchup?'Catching up':'Evening out',
-    name:u.group?u.group.name:String(cat.name||''),members:u.members.slice(),have,target,minutes,units:amount||0};
+    name:u.group?u.group.name:String(cat.name||''),unit:String(cat.unit||''),members:u.members.slice(),have,target,minutes,units:amount||0,
+    totals:units.map((x,i)=>({members:x.members.slice(),total:totals[i]}))};
 }
 function mf583Short(min){return mf582Hours(Math.max(0,Math.round(min)));}
-// Minutes in the open Logging form for the goal's categories (not saved yet).
-function mf583DraftMinutes(goal){
-  if(!goal||!S.logDraft||!S.logging)return 0;
-  const ids=new Set(goal.members);
-  let total=0;
+// v586: minutes in the open Logging form by category (not saved yet) —
+// every title counts, so logging your most-consumed raises the bar too.
+function mf586DraftByCategory(){
+  const out=new Map();
+  if(!S.logDraft||!S.logging)return out;
   for(const e of S.logDraft.entries||[]){
     const item=(S.library||[]).find(x=>String(x?.id)===String(e?.libraryId||''));
-    if(!item||!ids.has(String(item.categoryId)))continue;
+    if(!item)continue;
     let m=Number(e.minutes);
     if(!(m>0)){
       const qty=S.logDraft.v369Interface==='itemized'?(Array.isArray(e.v369Units)?e.v369Units.length:0):Math.max(0,Number(e.qty)||0);
       const cat=getCategory(item.categoryId);
       m=qty*(typeof mf565TitleSeconds==='function'?mf565TitleSeconds(item,cat):(Number(cat?.minutesPerUnit)||0)*60)/60;
     }
-    total+=Math.max(0,m||0);
+    const k=String(item.categoryId);out.set(k,(out.get(k)||0)+Math.max(0,m||0));
   }
-  return total;
+  return out;
 }
+function mf586Live(goal){
+  const by=mf586DraftByCategory(),add=ids=>ids.reduce((a,id)=>a+(by.get(String(id))||0),0);
+  const own=add(goal.members);
+  if(!Array.isArray(goal.totals)||!goal.totals.length)return {have:goal.have+own,target:goal.target,own};
+  const live=goal.totals.map(u=>u.total+add(u.members));
+  const target=goal.kind==='catchup'?Math.max(0,...live):live.reduce((a,b)=>a+b,0)/live.length;
+  return {have:goal.have+own,target,own};
+}
+function mf583DraftMinutes(goal){return goal?mf586Live(goal).own:0;}
 // The task's goal is part of its reasons when it is made.
 const mf583GenerateTaskBase=generateTask;
 generateTask=function(){
@@ -95,12 +107,12 @@ mf397ReadState=function(){
   return data;
 };
 function mf583BarHtml(goal){
-  const draft=mf583DraftMinutes(goal),left=Math.max(0,goal.minutes-draft);
-  const pct=goal.target>0?Math.min(100,(goal.have+draft)/goal.target*100):100;
-  const base=goal.target>0?Math.min(100,goal.have/goal.target*100):100;
+  const live=mf586Live(goal),draft=live.own,left=Math.max(0,live.target-live.have);
+  const pct=live.target>0?Math.min(100,live.have/live.target*100):100;
+  const base=live.target>0?Math.min(100,goal.have/live.target*100):100;
   const text=goal.minutes<1?escapeHtml(goal.name)+' is even ✓':left<1?escapeHtml(goal.name)+': caught up with this log ✓':
-    escapeHtml(goal.verb+' '+goal.name)+' · <b>'+mf583Short(left)+' left</b>'+(draft>=1?' <small>(−'+mf583Short(draft)+' in this log)</small>':'');
-  const tier=goal.units>0&&left>=1?'<span class="mf584-sys-tier">'+(goal.kind==='catchup'?'CATCH UP ':'EVEN OUT ')+goal.units.toLocaleString('en-US')+' '+escapeHtml(unitLabel(getCategory(S.currentTask?.categoryId)?.unit||'',goal.units))+'</span>':'';
+    escapeHtml(goal.verb+' '+goal.name)+' · <b>'+mf583Short(left)+' left</b> · '+Math.floor(pct)+'%'+(draft>=1?' <small>(−'+mf583Short(draft)+' in this log)</small>':'');
+  const tier=goal.units>0&&left>=1?'<span class="mf584-sys-tier">'+(goal.kind==='catchup'?'CATCH UP ':'EVEN OUT ')+goal.units.toLocaleString('en-US')+' '+escapeHtml(unitLabel(goal.unit||getCategory(S.currentTask?.categoryId)?.unit||'',goal.units))+'</span>':'';
   return '<span class="mf583-sys-text">'+text+'</span>'+tier+'<span class="mf583-sys-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(pct)+'">'+
     '<em style="width:'+pct.toFixed(2)+'%"></em><i style="width:'+base.toFixed(2)+'%"></i></span>';
 }
@@ -134,4 +146,10 @@ mf565FloatingRowsHtml=function(){
   const opt='<option value="system"'+(mf565TaskFinish()==='system'?' selected':'')+'>MediaFlow system (to catch up / even out)</option>';
   return html.slice(0,end)+opt+html.slice(end);
 };
-window.MediaFlowV583Goal=Object.freeze({goal:t=>mf583GoalFor(t||S.currentTask),draftMinutes:g=>mf583DraftMinutes(g),bar:g=>mf583BarHtml(g)});
+// v586: any settings save (Settings, Floating Controls, MediaFlow System,
+// categories) redraws the floating task progress right away.
+if(typeof persistSettings==='function'){
+  const mf586PersistBase=persistSettings;
+  persistSettings=function(){const out=mf586PersistBase.apply(this,arguments);try{mf397Schedule();}catch(_){}return out;};
+}
+window.MediaFlowV583Goal=Object.freeze({goal:t=>mf583GoalFor(t||S.currentTask),draftMinutes:g=>mf583DraftMinutes(g),bar:g=>mf583BarHtml(g),live:g=>mf586Live(g)});

@@ -237,6 +237,8 @@ function mf582WriteSettings(patch){
   S.settings=Object.assign(S.settings||{},patch);
   try{persistSettings();}catch(_){}
   mf582RefreshPanel();
+  // v586: the floating task progress follows these settings right away.
+  try{if(typeof mf397Update==='function')mf397Update();}catch(_){}
 }
 function mf582PanelHtml(){
   const sys=mf582System(),blend=mf582Blend(),goal=mf582GoalMinutes(),win=String(S.settings?.mf582BalanceWindow||'30');
